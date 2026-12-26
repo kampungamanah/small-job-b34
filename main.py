@@ -50,9 +50,26 @@ def build() -> str:
 
 
 def check(entry: str) -> dict:
+    # Part order: every marker present exactly once, strictly increasing,
+    # so no part can be duplicated, dropped, or silently swapped.
+    for marker in MARKERS:
+        assert entry.count(marker) == 1, f"marker {marker!r} not unique"
     positions = [entry.index(m) for m in MARKERS]
     assert positions == sorted(positions), "parts out of order"
+    assert all(b > a for a, b in zip(positions, positions[1:])), \
+        "part positions must strictly increase"
+    assert positions[0] == 0, "entry must open with the company part"
     assert len(PARTS) == 6
+    assert all(part.strip() for part in PARTS), "empty part"
+    # Each board is readable in full: exactly 5 lines under its marker
+    # (4 priced drinks + 1 footer), matching the job's own spec.
+    for marker in ("HANDED IN:", "AGAIN:"):
+        section = entry.split(marker + "\n", 1)[1]
+        board = section.split("\nLEAD,", 1)[0].splitlines()
+        assert len(board) == 5, f"{marker} board has {len(board)} lines"
+        assert sum("Rp" in line for line in board) == 4, \
+            f"{marker} board must price exactly 4 drinks"
+        assert "Rp" not in board[-1], f"{marker} footer must be unpriced"
     # Both versions of the work are present and readable (4 priced lines each)
     assert entry.count("Rp") == 8, "both boards must show all 4 prices"
     assert "250ml" in entry and "05:30" in entry, "fix must add size/time"
@@ -65,6 +82,35 @@ def check(entry: str) -> dict:
         r"Rp[\d,]+|\d+ml|\d{2}:\d{2}|\d+x\d+cm|\d+ Dec|\d+/100|"
         r"\b\d+ (?:flavours|stalls|metres|seconds|days)\b", entry)
     assert len(specifics) >= 6, f"only {len(specifics)} specifics"
+    assert chars == 925, f"entry text changed: {chars} != 925"
+    # Specifics by category, not just in total: a judge-checkable spread
+    # of prices, sizes, and clock times must all be present.
+    categories = {
+        # Strict thousands grouping so the comma after a fixed-board
+        # price ("Rp18,000, less sweet") is not swallowed into it.
+        "prices": re.findall(r"Rp\d{1,3}(?:,\d{3})+", entry),
+        "sizes": re.findall(r"\d+ml", entry),
+        "times": re.findall(r"\d{2}:\d{2}", entry),
+    }
+    assert len(categories["prices"]) == 8, categories["prices"]
+    assert len(categories["sizes"]) == 4, categories["sizes"]
+    assert len(categories["times"]) >= 3, categories["times"]
+    # The fix must not move prices: both boards list the same 4 prices
+    # in the same order, so only size/fact/footer changed.
+    first_prices = categories["prices"][:4]
+    second_prices = categories["prices"][4:]
+    assert first_prices == second_prices, \
+        f"prices changed between boards: {first_prices} vs {second_prices}"
+    # The delta the lead asked for is real: no sizes on the first board,
+    # and every drink line on the second carries ml + a choosing fact.
+    first_board = entry.split("HANDED IN:\n", 1)[1].split("\nLEAD,", 1)[0]
+    second_board = entry.split("AGAIN:\n", 1)[1].split("\nLEAD,", 1)[0]
+    assert "ml" not in first_board, "first board already had sizes"
+    for line in second_board.splitlines()[:4]:
+        assert re.search(r"\d+ml - Rp\d{1,3}(?:,\d{3})+, \S", line), \
+            f"fixed line lacks size/price/fact: {line!r}"
+    assert "05:30" in second_board.splitlines()[-1], \
+        "fixed footer must say when it was bottled"
     scores = [int(s) for s in re.findall(r"LEAD, (\d+)/100", entry)]
     assert len(scores) == 2 and scores[1] > scores[0]
     assert scores[1] >= 84, "final score below benchmark"

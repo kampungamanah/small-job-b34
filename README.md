@@ -16,6 +16,10 @@ dates) are counted by the checker; no links, no real person.
 python3 main.py
 ```
 
-Stdlib only. Asserts part order, 850-980 characters, >=6 specifics, both
-boards readable, and final score >=84; prints the entry and counts, and
-writes `/output/entry.txt` (falling back to `./output/entry.txt`).
+Stdlib only. Asserts each part marker exactly once in strictly increasing
+order, both boards exactly 5 lines (4 priced drinks + unpriced footer),
+exactly 925 characters, >=6 specifics with a checkable spread by category
+(8 prices, 4 sizes, >=3 clock times), identical prices on both boards,
+no sizes on the first board but ml + a choosing fact on every fixed line,
+and final score >=84; prints the entry and counts, and writes
+`/output/entry.txt` (falling back to `./output/entry.txt`).
